@@ -1,5 +1,3 @@
-print(f"")
-Debug ID:
-bruh
-point:
-badword
+print("")
+console.log("");
+if () {} else {}
