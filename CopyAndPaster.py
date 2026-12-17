@@ -4,6 +4,20 @@ import time
 from playsound3 import playsound
 import threading
 import customtkinter as ctk
+import os
+import platform
+import subprocess
+
+
+def open_file(file_path):
+    system = platform.system()
+    if system == "Windows":
+        os.startfile(file_path)
+    elif system == "Darwin":  # macOS
+        subprocess.run(["open", file_path])
+    else:  # Linux
+        subprocess.run(["xdg-open", file_path])
+
 
 # 1. Set appearance mode ("System", "Dark", or "Light")
 ctk.set_appearance_mode("System")
@@ -125,7 +139,7 @@ def backend():
                 for x in range(int(inputLength) + 1):
                     KeyOut.tap(Key.backspace)
                 print(f"Ignored non-numeric input: {cleaned_input}")
-
+            inputLength = 0
             playsound("lightOff.mp3", block=False)
             currentKey = ["-2", "1"]
 
@@ -151,44 +165,114 @@ def writeToFile(word):
 This is the GUI portion of the code
 """
 
+global tabview
+tabview = None
+
 
 class App(ctk.CTk):
 
     def __init__(self):
+        global tabview
         super().__init__()
         self.error = None
 
         self.title("Copy And Paster")
-        self.geometry("300x350")
+        self.geometry("300x400")
 
+        tabview = ctk.CTkTabview(master=self, command=self.on_tab_change)
+        tabview.pack(padx=20, pady=20, fill="both", expand=True)
+
+        home = tabview.add("Home")
+        edit = tabview.add("Edit")
+
+        tabview.set("Home")
+
+        # Home Page
         self.label = ctk.CTkLabel(
-            self, text="Not Watching keyboard...", font=("Arial", 18)
+            master=home,
+            text="Not Watching keyboard...",
+            font=("Arial", 18),
         )
         self.label.pack(pady=20)
 
-        self.wordEntry = ctk.CTkEntry(self, placeholder_text="Type something...")
+        self.wordEntry = ctk.CTkEntry(home, placeholder_text="Type something...")
         self.wordEntry.pack(pady=10)
 
-        self.sendWordButton = ctk.CTkButton(
-            self, text="Send Text to Copy File", command=self.sendWord
-        )
-        self.sendWordButton.pack(pady=2)
+        notice = "Add word at code " + str(fileLength + 1)
 
-        notice = "This word will be added under code " + str(fileLength + 1)
-        self.notice = ctk.CTkLabel(self, text=notice, font=("Arial", 12))
-        self.notice.pack(pady=20)
+        self.sendWordButton = ctk.CTkButton(
+            home,
+            text=notice,
+            command=self.sendWord,
+        )
+        self.sendWordButton.pack(pady=(2, 35))
 
         self.watchButton = ctk.CTkButton(
-            self, text="Start Watching", command=self.start_backend
+            home,
+            text="Start Watching",
+            command=self.start_backend,
         )
         self.watchButton.pack(pady=10)
 
         self.stopButton = ctk.CTkButton(
-            self, text="Stop Watching", command=self.stop_backend
+            home, text="Stop Watching", command=self.stop_backend
         )
 
         self.stopButton.pack(pady=10)
         self.stopButton.configure(state="disabled")
+
+        # Edit Page
+        # Col 1
+        edit.grid_columnconfigure(50, weight=1)
+        self.edit = ctk.CTkLabel(
+            edit,
+            text="Word To Edit",
+            font=("Arial", 14),
+        )
+        self.edit.grid(row=0, column=0, padx=5)
+
+        self.wordEdit = ctk.CTkEntry(edit, placeholder_text="Type something...")
+        self.wordEdit.grid(row=1, column=0, padx=5, pady=12)
+
+        notice = "Add word at code " + str(fileLength + 1)
+
+        self.add = ctk.CTkButton(
+            edit,
+            text=notice,
+            command=self.todo,
+        )
+        self.add.grid(row=2, column=0, padx=5, pady=12)
+
+        self.cardDiv = ctk.CTkFrame(
+            edit,
+            corner_radius=12,
+            border_width=1,
+            fg_color="#2b2b2b",
+            border_color="#444444",
+        )
+        self.cardDiv.grid_propagate(False)
+
+        self.insert = ctk.CTkButton(
+            self.cardDiv, text="Insert at", command=self.todo, width=10
+        )
+        self.insert.pack(side="left", fill="both", expand=True)
+
+        self.insertPos = ctk.CTkEntry(self.cardDiv, placeholder_text="code", width=50)
+        self.insertPos.pack(side="left")
+
+        self.cardDiv.grid(row=3, column=0, sticky="ew", padx=5, pady=12)
+
+        self.delete = ctk.CTkButton(edit, text="Delete This Word", command=self.todo)
+
+        self.delete.grid(row=4, column=0, padx=5, pady=12)
+
+        self.openFile = ctk.CTkButton(edit, text="Open words.txt", command=self.todo)
+
+        self.openFile.grid(row=5, column=0, padx=5, pady=12)
+
+        # Col 2
+        self.statusMessage = ctk.CTkLabel(edit, text="Waiting for changes...")
+        self.statusMessage.grid(row=0, column=1, padx=50)
 
     def sendWord(self):
         response = writeToFile(self.wordEntry.get())
@@ -196,15 +280,13 @@ class App(ctk.CTk):
             if self.error is not None and self.error.winfo_exists():
                 self.error.configure(text="Error: Text cannot be empty")
             else:
-                print("HUH?")
                 self.error = ctk.CTkLabel(
                     self,
                     text="Error: Text cannot be empty",
                     font=("Arial", 12),
                     text_color="red",
                 )
-                self.error.pack(pady=5)
-                self.error.place(x=80, y=185)
+                self.error.pack(after=self.wordEntry)
         else:
             if self.error is not None and self.error.winfo_exists():
                 self.error.destroy()
@@ -213,8 +295,8 @@ class App(ctk.CTk):
                 self.error = None
 
         self.wordEntry.delete(0, ctk.END)
-        notice = "This word will be added under code " + str(fileLength + 1)
-        self.notice.configure(text=notice)
+        notice = "Add word at code " + str(fileLength + 1)
+        self.sendWordButton.configure(text=notice)
 
     def start_backend(self):
         self.watchButton.configure(state="disabled")
@@ -232,6 +314,16 @@ class App(ctk.CTk):
         self.label.configure(text="Not Watching keyboard...")
         global currentKey
         currentKey = ["-2", "-2"]
+
+    def on_tab_change(self):
+        current_tab = tabview.get()
+        if current_tab == "Home":
+            self.geometry("300x400")
+        elif current_tab == "Edit":
+            self.geometry("420x400")
+
+    def todo(self):
+        print("Not done yet")
 
 
 if __name__ == "__main__":
